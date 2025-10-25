@@ -1,0 +1,197 @@
+#include <iostream>
+#include <fstream>
+#include <iomanip>
+#include <string>
+using namespace std;
+
+class Student {
+    int rollNo;
+    string name;
+    int marks;
+    char grade;
+
+public:
+    void getData() {
+        cout << "\nEnter Roll Number: ";
+        cin >> rollNo;
+        cin.ignore();
+        cout << "Enter Name: ";
+        getline(cin, name);
+        cout << "Enter Marks (out of 100): ";
+        cin >> marks;
+        calculateGrade();
+    }
+
+    void showData() const {
+        cout << setw(10) << rollNo 
+             << setw(20) << name 
+             << setw(10) << marks 
+             << setw(10) << grade << endl;
+    }
+
+    int getRollNo() const { return rollNo; }
+
+    void calculateGrade() {
+        if (marks >= 90) grade = 'A';
+        else if (marks >= 75) grade = 'B';
+        else if (marks >= 60) grade = 'C';
+        else if (marks >= 45) grade = 'D';
+        else grade = 'F';
+    }
+};
+
+// Function prototypes
+void addStudent();
+void displayAll();
+void searchStudent(int);
+void modifyStudent(int);
+void deleteStudent(int);
+
+// File to store data
+const string filename = "students.dat";
+
+// Main menu
+int main() {
+    int choice, roll;
+    do {
+        cout << "\n\n===== STUDENT MANAGEMENT SYSTEM =====\n";
+        cout << "1. Add Student\n";
+        cout << "2. Display All Students\n";
+        cout << "3. Search Student by Roll No\n";
+        cout << "4. Modify Student Record\n";
+        cout << "5. Delete Student Record\n";
+        cout << "6. Exit\n";
+        cout << "Enter your choice: ";
+        cin >> choice;
+
+        switch(choice) {
+            case 1: addStudent(); break;
+            case 2: displayAll(); break;
+            case 3:
+                cout << "Enter Roll No to Search: ";
+                cin >> roll;
+                searchStudent(roll);
+                break;
+            case 4:
+                cout << "Enter Roll No to Modify: ";
+                cin >> roll;
+                modifyStudent(roll);
+                break;
+            case 5:
+                cout << "Enter Roll No to Delete: ";
+                cin >> roll;
+                deleteStudent(roll);
+                break;
+            case 6:
+                cout << "Exiting Program...\n";
+                break;
+            default:
+                cout << "Invalid Choice! Try Again.\n";
+        }
+    } while(choice != 6);
+
+    return 0;
+}
+
+// Add new student
+void addStudent() {
+    Student s;
+    ofstream fout(filename, ios::binary | ios::app);
+    s.getData();
+    fout.write(reinterpret_cast<char*>(&s), sizeof(s));
+    fout.close();
+    cout << "Student record added successfully!\n";
+}
+
+// Display all students
+void displayAll() {
+    Student s;
+    ifstream fin(filename, ios::binary);
+    if (!fin) {
+        cout << "No data found!\n";
+        return;
+    }
+    cout << setw(10) << "Roll No" 
+         << setw(20) << "Name" 
+         << setw(10) << "Marks" 
+         << setw(10) << "Grade" << endl;
+    while(fin.read(reinterpret_cast<char*>(&s), sizeof(s))) {
+        s.showData();
+    }
+    fin.close();
+}
+
+// Search student by roll number
+void searchStudent(int rollNo) {
+    Student s;
+    ifstream fin(filename, ios::binary);
+    bool found = false;
+
+    while(fin.read(reinterpret_cast<char*>(&s), sizeof(s))) {
+        if(s.getRollNo() == rollNo) {
+            cout << "\nStudent Found:\n";
+            cout << setw(10) << "Roll No" 
+                 << setw(20) << "Name" 
+                 << setw(10) << "Marks" 
+                 << setw(10) << "Grade" << endl;
+            s.showData();
+            found = true;
+            break;
+        }
+    }
+    fin.close();
+
+    if (!found)
+        cout << "Student not found!\n";
+}
+
+// Modify student record
+void modifyStudent(int rollNo) {
+    fstream file(filename, ios::binary | ios::in | ios::out);
+    Student s;
+    bool found = false;
+
+    while(file.read(reinterpret_cast<char*>(&s), sizeof(s))) {
+        if(s.getRollNo() == rollNo) {
+            cout << "Enter new details for the student:\n";
+            s.getData();
+
+            int pos = -1 * static_cast<int>(sizeof(s));
+            file.seekp(pos, ios::cur);
+            file.write(reinterpret_cast<char*>(&s), sizeof(s));
+            cout << "Record updated successfully!\n";
+            found = true;
+            break;
+        }
+    }
+
+    file.close();
+    if (!found)
+        cout << "Student not found!\n";
+}
+
+// Delete student record
+void deleteStudent(int rollNo) {
+    Student s;
+    ifstream fin(filename, ios::binary);
+    ofstream fout("temp.dat", ios::binary);
+    bool found = false;
+
+    while(fin.read(reinterpret_cast<char*>(&s), sizeof(s))) {
+        if(s.getRollNo() != rollNo)
+            fout.write(reinterpret_cast<char*>(&s), sizeof(s));
+        else
+            found = true;
+    }
+
+    fin.close();
+    fout.close();
+
+    remove(filename.c_str());
+    rename("temp.dat", filename.c_str());
+
+    if (found)
+        cout << "Record deleted successfully!\n";
+    else
+        cout << "Student not found!\n";
+}
